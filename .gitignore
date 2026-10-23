@@ -1,0 +1,21 @@
+# Local tools and settings
+node_modules/
+.env
+.env.*
+.openai/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+
+# Personal learning data: never publish backups or reports
+backups/
+private/
+.local/
+英语下一章-*.json
+*backup*.json
+*备份*.json
+*学习报告*.txt
+*学习报告*.md
+*学习报告*.json
