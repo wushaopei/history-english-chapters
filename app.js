@@ -144,7 +144,7 @@ function flash() {
         <div id="spellControls" hidden><div class="row">
           <button class="primary" data-action="checkWord">检查拼写</button>
           <button class="secondary" data-action="hintWord" aria-keyshortcuts="ArrowDown" title="在拼写框中按 ↓ 提示一个字母">提示一个字母 <kbd>↓</kbd></button>
-          <button class="text-btn" data-action="skipWord">查看答案</button>
+          <button class="text-btn" data-action="skipWord" aria-keyshortcuts="ArrowUp" title="在拼写框中按 ↑ 查看答案">查看答案 <kbd>↑</kbd></button>
         </div></div>
         <div id="wordFeedback" role="status"></div>
         <button class="primary" data-action="nextWord" aria-keyshortcuts="ArrowRight" title="按键盘 → 继续" hidden>${flashIndex+1===flashQueue.length?'完成这一轮':'下一个词'} →</button>
@@ -242,11 +242,13 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-sentence]'
 document.addEventListener('input',e=>{if(e.target.id==='draft'&&current){state.drafts[current.id]=e.target.value;save();}});
 document.addEventListener('keydown', e => {
   if (e.defaultPrevented || e.isComposing || document.querySelector('dialog[open]')) return;
-  if (e.key === 'ArrowDown' && page === 'flash' && !wordAnswered &&
+  if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && page === 'flash' && !wordAnswered &&
       e.target.id === 'spelling' && !e.target.hidden &&
       !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
     e.preventDefault();
-    if (!e.repeat) hintWord();
+    if (e.repeat) return;
+    if (e.key === 'ArrowUp') checkWord(true);
+    else hintWord();
     return;
   }
   if (e.key === ' ' && page === 'flash') {
