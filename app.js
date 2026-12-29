@@ -143,7 +143,7 @@ function flash() {
         <button class="primary" data-action="spellWord" aria-keyshortcuts="Enter">开始拼写 <kbd>↵</kbd></button>
         <div id="spellControls" hidden><div class="row">
           <button class="primary" data-action="checkWord">检查拼写</button>
-          <button class="secondary" data-action="hintWord">提示一个字母</button>
+          <button class="secondary" data-action="hintWord" aria-keyshortcuts="ArrowDown" title="在拼写框中按 ↓ 提示一个字母">提示一个字母 <kbd>↓</kbd></button>
           <button class="text-btn" data-action="skipWord">查看答案</button>
         </div></div>
         <div id="wordFeedback" role="status"></div>
@@ -186,11 +186,13 @@ function sharedPrefix(answer, target) {
 function hintWord() {
   const input = $('#spelling');
   const target = flashQueue[flashIndex].word;
-  const attempt = input.value.trim().toLowerCase();
+  const attempt = input.value.trimStart().toLowerCase();
   const i = sharedPrefix(attempt, target);
   if (i < target.length) {
     firstMiss ??= attempt;
-    input.value = target.slice(0, i + 1);
+    // Include a phrase separator with the next letter.
+    const next = target[i] === ' ' ? i + 2 : i + 1;
+    input.value = target.slice(0, next);
     $('#wordFeedback').textContent = '已补一个字母，接着拼吧。';
   }
   input.focus({preventScroll:true});
@@ -240,6 +242,13 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-sentence]'
 document.addEventListener('input',e=>{if(e.target.id==='draft'&&current){state.drafts[current.id]=e.target.value;save();}});
 document.addEventListener('keydown', e => {
   if (e.defaultPrevented || e.isComposing || document.querySelector('dialog[open]')) return;
+  if (e.key === 'ArrowDown' && page === 'flash' && !wordAnswered &&
+      e.target.id === 'spelling' && !e.target.hidden &&
+      !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+    e.preventDefault();
+    if (!e.repeat) hintWord();
+    return;
+  }
   if (e.key === ' ' && page === 'flash') {
     if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.target.isContentEditable ||
         e.target.closest('input, textarea, select, a')) return;
