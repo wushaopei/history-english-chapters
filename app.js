@@ -52,6 +52,7 @@ const resources=[
 {id:'stories-next',type:'故事',level:'A2–B1 · 后续进阶',title:'下一阶段的短篇故事',from:'British Council · Story Zone',desc:'科幻、犯罪和奇幻短篇。等初级故事读得顺了，再进入这里。',task:'挑感兴趣的题材 → 读一段 → 预测接下来会发生什么',url:'https://learnenglish.britishcouncil.org/free-resources/general/story-zone/a2-b1',note:'有正文、练习和下载材料；不保证提供原生音频。'}
 ];
 let page='home', current=null, filter='全部', answers={}, flashQueue=[], flashIndex=0, revealed=false, wordAnswered=false;
+const roundReview = new Map();
 let tick=Date.now(), activeLearning=false, toastTimer;
 function toast(m){$('#toast').textContent=m;$('#toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),4500);}
 function log(type,data={}){state.events.push({type,date:localDay(),at:new Date().toISOString(),...data});save();}
@@ -68,7 +69,7 @@ function render(){
   const main=$('#main');
   main.innerHTML=topLine()+({home:home,stories:storyList,words:wordHome,library:library,journey:journey,reader:reader,flash:flash}[page]||home)();
   // Give each new card a keyboard entry point, including after advancing with →.
-  if (page === 'flash') main.querySelector('[data-action="revealWord"]')?.focus({preventScroll:true});
+  if (page === 'flash') main.querySelector('[data-action="revealWord"], [data-action="retryRound"]')?.focus({preventScroll:true});
   if(page==='home'){
     main.querySelector('h1').textContent='下一章，会发生什么？';
     const intro=main.querySelector('.intro .muted');
@@ -120,10 +121,41 @@ function listenExampleButton(example, onCard = false) {
   return `<button type="button" class="text-btn" data-speak-example="${escapeHTML(example)}"${shortcut}>▷ 听例句${onCard ? ' <kbd>空格</kbd>' : ''}</button>`;
 }
 function wordHome(){return `<div class="intro"><div class="eyebrow">WORDS YOU CAN USE</div><h1>熟悉的单词，新的用法。</h1><p class="muted">开发词汇连接生活英语。先回忆，再翻卡、听发音，最后凭记忆拼写。</p></div><section class="mode-card"><div><strong>${dueWords().length} 个词等待相遇</strong><p>每轮最多8词。优先复习到期词，其次学习新词。</p></div><button class="primary" data-action="startFlash">开始这一轮 →</button></section><section class="card" style="margin-top:24px"><div class="table-wrap"><table><thead><tr><th>单词</th><th>含义</th><th>一个真实句子</th><th>下次复习</th></tr></thead><tbody>${words.map(w=>`<tr><td><button class="text-btn" data-speak-word="${escapeHTML(w.word)}">${escapeHTML(w.word)} ▷</button></td><td>${escapeHTML(w.meaning)}</td><td><span lang="en">${escapeHTML(w.example)}</span><span class="example-zh">${escapeHTML(w.exampleZh)}</span>${listenExampleButton(w.example)}</td><td>${escapeHTML(state.words[w.word]?.due||'尚未开始')}</td></tr>`).join('')}</tbody></table></div></section><p class="tiny">复习采用简单规则：答错次日再见；掌握后间隔1、3、7、14天。它是练习安排，不代表考试能力评级。</p>`;}
-function startFlash(){const all=dueWords();flashQueue=all.filter(w=>state.words[w.word]).concat(all.filter(w=>!state.words[w.word])).slice(0,8);flashIndex=0;revealed=false;wordAnswered=false;setPage('flash');activeLearning=true;tick=Date.now();}
+function startFlash() {
+  const all = dueWords();
+  beginRound(all.filter(w=>state.words[w.word]).concat(all.filter(w=>!state.words[w.word])).slice(0,8));
+}
+function beginRound(queue) {
+  flashQueue = queue;
+  flashIndex = 0;
+  revealed = false;
+  wordAnswered = false;
+  roundReview.clear();
+  setPage('flash');
+  activeLearning = queue.length > 0;
+  tick = Date.now();
+}
+function flagForReview(reason) {
+  const word = flashQueue[flashIndex];
+  if (!roundReview.has(word)) roundReview.set(word, new Set());
+  roundReview.get(word).add(reason);
+}
+function roundSummary() {
+  const count = roundReview.size;
+  const message = flashQueue.length ? '本轮所有词都已独立拼对。' : '到期词已练完，可以去读下一章。';
+  return `<section class="flash"><h2>这一小步，完成了。</h2>
+    ${count ? `<h3>本轮再练 · ${count} 个词</h3>
+      <ul class="review-list">${Array.from(roundReview, ([w, reasons]) =>
+        `<li><strong lang="en">${escapeHTML(w.word)}</strong> · ${escapeHTML(w.meaning)}
+          <small>${[...reasons].join(' · ')}</small></li>`).join('')}</ul>
+      <button class="primary" data-action="retryRound" aria-keyshortcuts="Enter">只再练这 ${count} 个词 <kbd>↵</kbd></button>`
+    : `<p class="muted">${message}</p>`}
+    <div class="row"><button class="secondary" data-page="home">回到今天</button>
+    <button class="secondary" data-page="stories">读下一章</button></div></section>`;
+}
 function flash() {
   const w = flashQueue[flashIndex];
-  if(!w)return `<div class="flash"><span class="ribbon">THIS ROUND IS DONE</span><h2>这一小步，完成了。</h2><p class="muted">${flashQueue.length?'练习已保存。明天会优先看到需要复习的词。':'到期词已完成。去读一个故事，在句子里遇见它们。'}</p><button class="primary" data-page="home">回到今天</button><button class="secondary" data-page="stories">读下一章</button></div>`;
+  if (!w) return roundSummary();
   return `<button class="text-btn" data-page="words">← 返回练习场</button>
     <div class="flash">
       <div class="meta-line"><span>回忆 → 翻卡 → 拼写</span><span>${flashIndex+1} / ${flashQueue.length}</span></div>
@@ -189,6 +221,7 @@ function hintWord() {
   const attempt = input.value.trimStart().toLowerCase();
   const i = sharedPrefix(attempt, target);
   if (i < target.length) {
+    flagForReview('用过提示');
     firstMiss ??= attempt;
     // Include a phrase separator with the next letter.
     const next = target[i] === ' ' ? i + 2 : i + 1;
@@ -205,7 +238,10 @@ function checkWord(showAnswer = false) {
   const input = $('#spelling');
   const answer = input.value.trim().toLowerCase();
   if (!showAnswer && answer !== w.word.toLowerCase()) {
-    if (answer) firstMiss ??= answer;
+    if (answer) {
+      firstMiss ??= answer;
+      flagForReview('拼错过');
+    }
     const i = sharedPrefix(input.value.toLowerCase(), w.word.toLowerCase());
     $('#wordFeedback').textContent = answer
       ? `再试一次，从第 ${i+1} 个位置检查。`
@@ -216,6 +252,7 @@ function checkWord(showAnswer = false) {
   }
 
   wordAnswered = true;
+  if (showAnswer) flagForReview('看过答案');
   const correct = !showAnswer && firstMiss === null;
   const oldLevel = state.words[w.word]?.level || 0;
   const level = correct ? Math.min(oldLevel + 1, 4) : 0;
@@ -237,7 +274,7 @@ function journey(){const events=recentEvents(),done=Object.values(state.stories)
 function makeReport(){flushTime();const ev=recentEvents(),w=ev.filter(e=>e.type==='word'),wrong=[...new Set(w.filter(e=>!e.correct).map(e=>e.word))],reads=ev.filter(e=>e.type==='story'),outputs=Object.entries(state.drafts).filter(([,v])=>v?.trim()).map(([id,v])=>`${stories.find(s=>s.id===id)?.title||id}：${v}`);const d=new Date();d.setDate(d.getDate()-6);const mins=Math.round(Object.entries(state.seconds).filter(([k])=>k>=localDay(d)).reduce((a,[,v])=>a+v,0)/60);return `英语下一章 · 学习报告\n日期：${localDay()}\n近7天站内练习：${mins}分钟（可见练习页面计时）\n词汇练习：${w.length}次；正确${w.filter(x=>x.correct).length}次\n需复习词：${wrong.join('、')||'暂无'}\n本周阅读作答：${reads.map(e=>`${stories.find(s=>s.id===e.id)?.title||e.id} ${e.score}/${e.total}`).join('；')||'暂无'}\n难度反馈：${ev.filter(e=>e.type==='difficulty').map(e=>({easy:'轻松',okay:'有点挑战',hard:'需要更简单'}[e.value])).join('、')||'暂无'}\n外站学习（自报）：${ev.filter(e=>e.type==='resource').map(e=>`${e.title} ${e.minutes}分钟`).join('；')||'暂无'}\n我的英文输出：\n${outputs.join('\n')||'暂无'}\n\n请按这些结果批改，给我下一次具体任务，并调整词汇/材料难度。\n我今天的精力（补充）：\n最希望解决的问题（补充）：`;}
 function showReport(){const interest=recentEvents().filter(e=>e.type==='interest').map(e=>`${e.title}：${{more:'还想看',neutral:'一般',change:'换个题材'}[e.value]}`);$('#reportText').value=makeReport()+'\n题材兴趣反馈：'+(interest.join('；')||'暂无');$('#reportDialog').showModal();}
 function speak(text){if(!('speechSynthesis'in window)){toast('此浏览器没有朗读功能，可以使用材料库的原站音频。');return;}const voices=window.speechSynthesis.getVoices();const english=voices.find(v=>v.lang.startsWith('en'));if(voices.length&&!english){toast('设备未安装英文语音，请使用材料库原站音频。');return;}window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=Number($('#rate')?.value||0.8);if(english)u.voice=english;u.onerror=e=>{if(!['canceled','interrupted'].includes(e.error))toast('朗读未能播放，可换浏览器或使用原站音频。');};window.speechSynthesis.speak(u);}
-document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.action;if(b.dataset.page){setPage(b.dataset.page);return;}if(b.dataset.mode){state.mode=Number(b.dataset.mode);save();render();return;}if(b.dataset.read){openStory(b.dataset.read);return;}if(b.dataset.filter){filter=b.dataset.filter;render();return;}if(b.dataset.question!==undefined){answers[b.dataset.question]=Number(b.dataset.answer);b.parentElement.querySelectorAll('button').forEach(x=>x.classList.remove('chosen'));b.classList.add('chosen');return;}const speechText=b.dataset.speakExample||b.dataset.speakWord;if(speechText){speak(speechText);return;}if(b.dataset.addWord){const name=b.dataset.addWord;if(!state.words[name])state.words[name]={level:0,due:localDay(),last:null};save();toast(`已收藏 ${name}，会进入词汇练习。`);return;}if(b.dataset.difficulty){log('difficulty',{id:current.id,value:b.dataset.difficulty});$('#difficultyFeedback').textContent=b.dataset.difficulty==='hard'?'下一次先看中文辅助、分句听读，只学3个关键词。报告里会保留这条反馈。':b.dataset.difficulty==='easy'?'可以继续下一篇，也可以试着不看译文复述一句。':'保持现在难度，再听一次熟悉的段落即可。';return;}if(b.dataset.recordResource){const r=resources.find(r=>r.id===b.dataset.recordResource);const m=prompt('这次实际学了几分钟？（1～120，记录为自报时长）','10');if(m===null)return;const n=Number(m);if(!Number.isFinite(n)||n<1||n>120){toast('请输入1～120之间的分钟数。');return;}log('resource',{id:r.id,title:r.title,minutes:n});toast('已记录这次外站学习。');return;}switch(a){case'startFlash':startFlash();break;case'output':openStory(state.lastStory||nextStory().id);$('#outputBox').scrollIntoView({behavior:'smooth'});$('#draft').focus();break;case'playStory':speak(current.text);break;case'stopAudio':window.speechSynthesis?.cancel();break;case'translation':$('#translation').hidden=!$('#translation').hidden;break;case'submitQuiz':{if(Object.keys(answers).length<current.quiz.length){toast('先为每个问题选一个答案。');break;}const score=current.quiz.filter((q,i)=>answers[i]===q.answer).length;const first=!state.stories[current.id]?.completed;state.stories[current.id]={completed:true,score,total:current.quiz.length,date:localDay()};log('story',{id:current.id,score,total:current.quiz.length,first});$('#quizFeedback').innerHTML=`<div class="completed-banner">答对 ${score} / ${current.quiz.length}。${score===current.quiz.length?'读懂这段了！试着再说一句。':'回原文找一找，再听一遍。'}</div>`+current.quiz.map((q,i)=>`<p class="feedback">${i+1}. ${answers[i]===q.answer?'✓':'↺'} ${escapeHTML(q.explanation)}</p>`).join('');break;}case'saveDraft':{const v=$('#draft').value.trim();if(!v){toast('先写一句话，再保存。');break;}state.drafts[current.id]=v;log('output',{id:current.id});toast('已保存。可以读出声，然后生成报告。');break;}case'nextStory':{const i=stories.findIndex(s=>s.id===current.id);openStory(stories[(i+1)%stories.length].id);break;}case'revealWord':revealed=true;$('#flashPrompt').textContent='按空格听例句，按回车开始拼写。';$('#wordDetail').hidden=false;b.hidden=true;$('[data-action="spellWord"]').focus({preventScroll:true});break;case'spellWord':spell();break;case'hintWord':hintWord();break;case'checkWord':checkWord();break;case'skipWord':checkWord(true);break;case'nextWord':window.speechSynthesis?.cancel();flashIndex++;revealed=false;wordAnswered=false;render();if(flashIndex>=flashQueue.length){flushTime();activeLearning=false;}break;case'report':showReport();break;case'closeReport':$('#reportDialog').close();break;case'copyReport':{try{await navigator.clipboard.writeText($('#reportText').value);toast('已复制，粘贴到当前对话即可。');}catch{$('#reportText').focus();$('#reportText').select();toast('请复制已选中的报告文字。');}break;}case'export':{flushTime();const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=`英语下一章-${localDay()}.json`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);break;}case'import':$('#importFile').click();break;}});
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.action;if(b.dataset.page){setPage(b.dataset.page);return;}if(b.dataset.mode){state.mode=Number(b.dataset.mode);save();render();return;}if(b.dataset.read){openStory(b.dataset.read);return;}if(b.dataset.filter){filter=b.dataset.filter;render();return;}if(b.dataset.question!==undefined){answers[b.dataset.question]=Number(b.dataset.answer);b.parentElement.querySelectorAll('button').forEach(x=>x.classList.remove('chosen'));b.classList.add('chosen');return;}const speechText=b.dataset.speakExample||b.dataset.speakWord;if(speechText){speak(speechText);return;}if(b.dataset.addWord){const name=b.dataset.addWord;if(!state.words[name])state.words[name]={level:0,due:localDay(),last:null};save();toast(`已收藏 ${name}，会进入词汇练习。`);return;}if(b.dataset.difficulty){log('difficulty',{id:current.id,value:b.dataset.difficulty});$('#difficultyFeedback').textContent=b.dataset.difficulty==='hard'?'下一次先看中文辅助、分句听读，只学3个关键词。报告里会保留这条反馈。':b.dataset.difficulty==='easy'?'可以继续下一篇，也可以试着不看译文复述一句。':'保持现在难度，再听一次熟悉的段落即可。';return;}if(b.dataset.recordResource){const r=resources.find(r=>r.id===b.dataset.recordResource);const m=prompt('这次实际学了几分钟？（1～120，记录为自报时长）','10');if(m===null)return;const n=Number(m);if(!Number.isFinite(n)||n<1||n>120){toast('请输入1～120之间的分钟数。');return;}log('resource',{id:r.id,title:r.title,minutes:n});toast('已记录这次外站学习。');return;}switch(a){case'startFlash':startFlash();break;case'retryRound':beginRound([...roundReview.keys()]);break;case'output':openStory(state.lastStory||nextStory().id);$('#outputBox').scrollIntoView({behavior:'smooth'});$('#draft').focus();break;case'playStory':speak(current.text);break;case'stopAudio':window.speechSynthesis?.cancel();break;case'translation':$('#translation').hidden=!$('#translation').hidden;break;case'submitQuiz':{if(Object.keys(answers).length<current.quiz.length){toast('先为每个问题选一个答案。');break;}const score=current.quiz.filter((q,i)=>answers[i]===q.answer).length;const first=!state.stories[current.id]?.completed;state.stories[current.id]={completed:true,score,total:current.quiz.length,date:localDay()};log('story',{id:current.id,score,total:current.quiz.length,first});$('#quizFeedback').innerHTML=`<div class="completed-banner">答对 ${score} / ${current.quiz.length}。${score===current.quiz.length?'读懂这段了！试着再说一句。':'回原文找一找，再听一遍。'}</div>`+current.quiz.map((q,i)=>`<p class="feedback">${i+1}. ${answers[i]===q.answer?'✓':'↺'} ${escapeHTML(q.explanation)}</p>`).join('');break;}case'saveDraft':{const v=$('#draft').value.trim();if(!v){toast('先写一句话，再保存。');break;}state.drafts[current.id]=v;log('output',{id:current.id});toast('已保存。可以读出声，然后生成报告。');break;}case'nextStory':{const i=stories.findIndex(s=>s.id===current.id);openStory(stories[(i+1)%stories.length].id);break;}case'revealWord':revealed=true;$('#flashPrompt').textContent='按空格听例句，按回车开始拼写。';$('#wordDetail').hidden=false;b.hidden=true;$('[data-action="spellWord"]').focus({preventScroll:true});break;case'spellWord':spell();break;case'hintWord':hintWord();break;case'checkWord':checkWord();break;case'skipWord':checkWord(true);break;case'nextWord':window.speechSynthesis?.cancel();flashIndex++;revealed=false;wordAnswered=false;render();if(flashIndex>=flashQueue.length){flushTime();activeLearning=false;}break;case'report':showReport();break;case'closeReport':$('#reportDialog').close();break;case'copyReport':{try{await navigator.clipboard.writeText($('#reportText').value);toast('已复制，粘贴到当前对话即可。');}catch{$('#reportText').focus();$('#reportText').select();toast('请复制已选中的报告文字。');}break;}case'export':{flushTime();const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=`英语下一章-${localDay()}.json`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);break;}case'import':$('#importFile').click();break;}});
 document.addEventListener('click',e=>{const t=e.target.closest('[data-sentence]');if(t&&current){const sentences=current.text.match(/[^.!?]+[.!?]+|[^.!?]+$/g);speak(sentences[Number(t.dataset.sentence)]);}});
 document.addEventListener('input',e=>{if(e.target.id==='draft'&&current){state.drafts[current.id]=e.target.value;save();}});
 document.addEventListener('keydown', e => {
@@ -269,6 +306,11 @@ document.addEventListener('keydown', e => {
       return;
     }
     // A click on card text may leave focus on the page. Keep tabbed buttons native.
+    if (e.target === document.body && $('[data-action="retryRound"]')) {
+      e.preventDefault();
+      $('[data-action="retryRound"]').click();
+      return;
+    }
     if (!wordAnswered && e.target === document.body && $('#spelling')?.hidden) {
       const action = revealed ? 'spellWord' : 'revealWord';
       e.preventDefault();
