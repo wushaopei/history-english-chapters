@@ -17,7 +17,7 @@ for (const story of data.stories) {
   if (!Number.isFinite(story.minutes) || story.minutes <= 0) fail(`Invalid reading time: ${story.id}`);
   if (!Array.isArray(story.words) || story.words.length === 0) fail(`Missing vocabulary: ${story.id}`);
   for (const word of story.words) {
-    if (!['word', 'meaning', 'example'].every(key => typeof word[key] === 'string' && word[key].trim())) fail(`Incomplete vocabulary: ${story.id}`);
+    if (!['word', 'meaning', 'example', 'exampleZh'].every(key => typeof word[key] === 'string' && word[key].trim())) fail(`Incomplete vocabulary: ${story.id}`);
   }
   if (!Array.isArray(story.quiz) || story.quiz.length === 0) fail(`Missing questions: ${story.id}`);
   for (const question of story.quiz) {

@@ -9,7 +9,32 @@ let storageBlocked=!!loadWarning;
 function validate(s){if(!s||s.schema!==SCHEMA||!Array.isArray(s.events)||!s.stories||!s.words||!s.seconds||!s.drafts||![8,20,40].includes(s.mode))throw Error('不是有效的学习备份');for(const n of Object.values(s.seconds)){if(typeof n!=='number'||!Number.isFinite(n)||n<0)throw Error('学习时间无效');}if(s.events.length>20000)throw Error('备份过大');}
 function save(){if(storageBlocked)return;try{localStorage.setItem(KEY,JSON.stringify(state));}catch{storageBlocked=true;toast('浏览器无法保存，请及时导出备份。');}}
 const stories=window.LEARNING_CONTENT.stories;
-const baseWords=[['class','类；班级','This class handles requests.'],['method','方法','This method returns a user.'],['value','值；价值','Check the value first.'],['return','返回；归还','Please return the book.'],['create','创建','We create a new file.'],['update','更新','Please update the record.'],['request','请求','The server receives a request.'],['response','响应；回答','We need a quick response.'],['error','错误','There is an error in the log.'],['cause','原因；导致','What is the cause of the problem?'],['check','检查','Check the connection.'],['fix','修复','I can fix this problem.'],['available','可用的；有空的','Are you available this afternoon?'],['require','需要；要求','This task requires time.'],['include','包括','The price includes breakfast.'],['compare','比较','Compare the two results.'],['before','在……之前','Read the instructions before you start.'],['after','在……之后','I study after breakfast.'],['because','因为','I learn English because I enjoy stories.'],['although','虽然','Although I am busy, I read every day.'],['improve','提高','Practice can improve my English.'],['decide','决定','I decide to try again.'],['remember','记住','I remember her name.'],['explain','解释','Please explain this sentence.']].map(([word,meaning,example])=>({word,meaning,example}));
+const baseWords = [
+  ["class","类；班级","This class handles requests.","这个类负责处理请求。"],
+  ["method","方法","This method returns a user.","这个方法会返回一个用户对象。"],
+  ["value","值；价值","Check the value first.","先检查这个值。"],
+  ["return","返回；归还","Please return the book.","请把书还回去。"],
+  ["create","创建","We create a new file.","我们创建一个新文件。"],
+  ["update","更新","Please update the record.","请更新这条记录。"],
+  ["request","请求","The server receives a request.","服务器收到了一个请求。"],
+  ["response","响应；回答","We need a quick response.","我们需要尽快得到答复。"],
+  ["error","错误","There is an error in the log.","日志中有一条错误信息。"],
+  ["cause","原因；导致","What is the cause of the problem?","这个问题是什么原因造成的？"],
+  ["check","检查","Check the connection.","检查一下连接。"],
+  ["fix","修复","I can fix this problem.","我能解决这个问题。"],
+  ["available","可用的；有空的","Are you available this afternoon?","你今天下午有空吗？"],
+  ["require","需要；要求","This task requires time.","这项任务需要时间。"],
+  ["include","包括","The price includes breakfast.","这个价格包含早餐。"],
+  ["compare","比较","Compare the two results.","比较一下这两个结果。"],
+  ["before","在……之前","Read the instructions before you start.","开始前先读一下说明。"],
+  ["after","在……之后","I study after breakfast.","我吃过早饭后学习。"],
+  ["because","因为","I learn English because I enjoy stories.","我学英语是因为我喜欢故事。"],
+  ["although","虽然","Although I am busy, I read every day.","虽然我很忙，但我每天都阅读。"],
+  ["improve","提高","Practice can improve my English.","练习可以提高我的英语水平。"],
+  ["decide","决定","I decide to try again.","我决定再试一次。"],
+  ["remember","记住","I remember her name.","我记得她的名字。"],
+  ["explain","解释","Please explain this sentence.","请解释一下这个句子。"],
+].map(([word, meaning, example, exampleZh]) => ({word, meaning, example, exampleZh}));
 const wordMap=new Map();stories.forEach(s=>s.words.forEach(w=>{if(!wordMap.has(w.word))wordMap.set(w.word,w)}));baseWords.forEach(w=>{if(!wordMap.has(w.word))wordMap.set(w.word,w)});const words=[...wordMap.values()];
 const resources=[
 {id:'tang-video',type:'历史',level:'原声进阶 · 切段使用',title:'唐代墓俑：先看40秒',from:'Smarthistory',desc:'从人物站着、坐着、骑马等画面入手。原站有视频及带时间戳英文稿。',task:'先看0:00–0:40 → 对照文本 → 用一句话描述人物',url:'https://smarthistory.org/tomb-figurines-tang-dynasty/',note:'不是初级英语教材。先理解一个镜头，不要求整片听懂；视频播放取决于网络。'},
@@ -88,7 +113,7 @@ function home(){const s=nextStory(),done=Object.values(state.stories).filter(s=>
 function storyList(){return `<div class="intro"><div class="eyebrow">THE NEXT CHAPTER</div><h1>像读连载一样，学英语。</h1><p class="muted">8篇原创练习短篇。每篇约5分钟，生活和开发交替出现；词汇按需复现。</p></div><div class="story-grid">${stories.map((s,i)=>`<article class="card story-card"><span class="chapter-no">${String(i+1).padStart(2,'0')}</span><div class="content"><span class="ribbon">${escapeHTML(s.tag)}</span><h3>${escapeHTML(s.englishTitle)}</h3><strong>${escapeHTML(s.title)}</strong><p>${escapeHTML(s.summary)}</p><div class="row"><button class="secondary" data-read="${s.id}">${state.stories[s.id]?.completed?'再读一遍':'开始听读'} →</button>${state.stories[s.id]?.completed?'<span class="badge-done">✓ 已完成</span>':'<span class="tiny">含译文 · 5个重点词</span>'}</div></div></article>`).join('')}</div>`;}
 function openStory(id){const s=stories.find(s=>s.id===id);if(!s)return;current=s;state.lastStory=id;answers={};save();setPage('reader');activeLearning=true;tick=Date.now();}
 function reader(){const s=current||nextStory();current=s;return `<div class="reader"><button class="text-btn" data-page="stories">← 返回连载</button><div class="reader-head"><span class="ribbon">${escapeHTML(s.tag)} · 原创练习</span><h1>${escapeHTML(s.englishTitle)}</h1><p class="muted">${escapeHTML(s.title)} · 点击英文句子可单句朗读</p></div><div class="toolbar"><button data-action="playStory">▷ 朗读全文</button><button data-action="stopAudio">Ⅱ 停止</button><label class="tiny">语速 <select id="rate" aria-label="朗读速度"><option value="0.8">0.8 ×</option><option value="1">1.0 ×</option><option value="0.65">0.65 ×</option></select></label><button data-action="translation">中 / 英文辅助</button></div><p class="tiny" style="margin-top:12px">朗读使用设备英文语音，音质与可用性取决于浏览器。可先用页面文字学习。</p><div class="reading-paper"><div class="english">${s.text.match(/[^.!?]+[.!?]+|[^.!?]+$/g).map((t,i)=>`<span data-sentence="${i}">${escapeHTML(t.trim())}</span> `).join('')}</div><p class="translation" id="translation" hidden>${escapeHTML(s.translation)}</p></div><div class="section-top"><h2>把5个词带走</h2><span class="tiny">点击收藏到练习场</span></div><div class="word-chips">${s.words.map(w=>`<button data-add-word="${escapeHTML(w.word)}">${escapeHTML(w.word)}<span>${escapeHTML(w.meaning)}</span></button>`).join('')}</div><section class="card" style="margin-top:24px"><h3>剧情，听懂了吗？</h3><p>读完再答，错了可以回原文找证据。</p>${s.quiz.map((q,i)=>`<div class="question"><p>${i+1}. ${escapeHTML(q.question)}</p><div class="options">${q.options.map((o,j)=>`<button data-question="${i}" data-answer="${j}">${String.fromCharCode(65+j)}. ${escapeHTML(o)}</button>`).join('')}</div></div>`).join('')}<button class="primary" data-action="submitQuiz">检查答案</button><div id="quizFeedback" aria-live="polite"></div></section><section class="card speak-box" id="outputBox"><span class="ribbon">开口 · 写一句自己的话</span><h3 style="margin-top:15px">${escapeHTML(s.speakPrompt)}</h3><details><summary class="tiny">需要一点提示？看示例</summary><p>${escapeHTML(s.speakExample)}</p></details><textarea id="draft" rows="3" placeholder="先写一句，读出声。不会的词可以先夹中文。">${escapeHTML(state.drafts[s.id]||'')}</textarea><button class="secondary" data-action="saveDraft">保存这句英语</button><p class="tiny">这一步保存你的原话，未接入自动批改。生成报告后可交给教练。</p></section><section class="card" style="margin-top:20px"><h3>这一篇，感觉怎么样？</h3><div class="row"><button class="secondary" data-difficulty="easy">轻松读懂</button><button class="secondary" data-difficulty="okay">有点挑战</button><button class="secondary" data-difficulty="hard">需要更简单</button></div><div id="difficultyFeedback" class="feedback"></div><button class="text-btn" data-action="nextStory" style="margin-top:15px">下一章 →</button></section></div>`;}
-function wordHome(){return `<div class="intro"><div class="eyebrow">WORDS YOU CAN USE</div><h1>熟悉的单词，新的用法。</h1><p class="muted">开发词汇连接生活英语。先回忆，再翻卡、听发音，最后凭记忆拼写。</p></div><section class="mode-card"><div><strong>${dueWords().length} 个词等待相遇</strong><p>每轮最多8词。优先复习到期词，其次学习新词。</p></div><button class="primary" data-action="startFlash">开始这一轮 →</button></section><section class="card" style="margin-top:24px"><div class="table-wrap"><table><thead><tr><th>单词</th><th>含义</th><th>一个真实句子</th><th>下次复习</th></tr></thead><tbody>${words.map(w=>`<tr><td><button class="text-btn" data-speak-word="${escapeHTML(w.word)}">${escapeHTML(w.word)} ▷</button></td><td>${escapeHTML(w.meaning)}</td><td>${escapeHTML(w.example)}</td><td>${escapeHTML(state.words[w.word]?.due||'尚未开始')}</td></tr>`).join('')}</tbody></table></div></section><p class="tiny">复习采用简单规则：答错次日再见；掌握后间隔1、3、7、14天。它是练习安排，不代表考试能力评级。</p>`;}
+function wordHome(){return `<div class="intro"><div class="eyebrow">WORDS YOU CAN USE</div><h1>熟悉的单词，新的用法。</h1><p class="muted">开发词汇连接生活英语。先回忆，再翻卡、听发音，最后凭记忆拼写。</p></div><section class="mode-card"><div><strong>${dueWords().length} 个词等待相遇</strong><p>每轮最多8词。优先复习到期词，其次学习新词。</p></div><button class="primary" data-action="startFlash">开始这一轮 →</button></section><section class="card" style="margin-top:24px"><div class="table-wrap"><table><thead><tr><th>单词</th><th>含义</th><th>一个真实句子</th><th>下次复习</th></tr></thead><tbody>${words.map(w=>`<tr><td><button class="text-btn" data-speak-word="${escapeHTML(w.word)}">${escapeHTML(w.word)} ▷</button></td><td>${escapeHTML(w.meaning)}</td><td><span lang="en">${escapeHTML(w.example)}</span><span class="example-zh">${escapeHTML(w.exampleZh)}</span></td><td>${escapeHTML(state.words[w.word]?.due||'尚未开始')}</td></tr>`).join('')}</tbody></table></div></section><p class="tiny">复习采用简单规则：答错次日再见；掌握后间隔1、3、7、14天。它是练习安排，不代表考试能力评级。</p>`;}
 function startFlash(){const all=dueWords();flashQueue=all.filter(w=>state.words[w.word]).concat(all.filter(w=>!state.words[w.word])).slice(0,8);flashIndex=0;revealed=false;wordAnswered=false;setPage('flash');activeLearning=true;tick=Date.now();}
 function flash() {
   const w = flashQueue[flashIndex];
@@ -106,7 +131,8 @@ function flash() {
       <button class="secondary" data-action="revealWord">翻开释义和例句</button>
       <div id="wordDetail" hidden>
         <p class="meaning">${escapeHTML(w.meaning)}</p>
-        <p class="example" id="wordExample">${escapeHTML(w.example)}</p>
+        <p class="example" id="wordExample" lang="en">${escapeHTML(w.example)}</p>
+        <p class="example-zh">${escapeHTML(w.exampleZh)}</p>
         <button class="primary" data-action="spellWord">开始拼写</button>
         <div id="spellControls" hidden><div class="row">
           <button class="primary" data-action="checkWord">检查拼写</button>

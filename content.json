@@ -13,27 +13,32 @@
         {
           "word": "crown",
           "meaning": "王冠；为……加冕",
-          "example": "Napoleon placed the crown on his own head."
+          "example": "Napoleon placed the crown on his own head.",
+          "exampleZh": "拿破仑亲手把王冠戴在自己头上。"
         },
         {
           "word": "ceremony",
           "meaning": "仪式；典礼",
-          "example": "The ceremony took place in Paris."
+          "example": "The ceremony took place in Paris.",
+          "exampleZh": "典礼在巴黎举行。"
         },
         {
           "word": "sudden",
           "meaning": "突然的",
-          "example": "The change was not sudden."
+          "example": "The change was not sudden.",
+          "exampleZh": "这一变化并非突然发生。"
         },
         {
           "word": "title",
           "meaning": "称号；标题",
-          "example": "He received a new title in May."
+          "example": "He received a new title in May.",
+          "exampleZh": "他在五月获得了一个新头衔。"
         },
         {
           "word": "decision",
           "meaning": "决定",
-          "example": "We made the decision before the meeting."
+          "example": "We made the decision before the meeting.",
+          "exampleZh": "我们在开会前就作出了这个决定。"
         }
       ],
       "quiz": [
@@ -76,27 +81,32 @@
         {
           "word": "battle",
           "meaning": "战役；战斗",
-          "example": "The battle took place in 1815."
+          "example": "The battle took place in 1815.",
+          "exampleZh": "这场战役发生在1815年。"
         },
         {
           "word": "join",
           "meaning": "会合；加入",
-          "example": "The two teams will join together."
+          "example": "The two teams will join together.",
+          "exampleZh": "这两支队伍将会合。"
         },
         {
           "word": "position",
           "meaning": "位置；阵地",
-          "example": "The soldiers held their position."
+          "example": "The soldiers held their position.",
+          "exampleZh": "士兵们守住了阵地。"
         },
         {
           "word": "direction",
           "meaning": "方向",
-          "example": "The attacks came from two directions."
+          "example": "The attacks came from two directions.",
+          "exampleZh": "进攻来自两个方向。"
         },
         {
           "word": "retreat",
           "meaning": "撤退",
-          "example": "The army had to retreat."
+          "example": "The army had to retreat.",
+          "exampleZh": "军队不得不撤退。"
         }
       ],
       "quiz": [
@@ -139,27 +149,32 @@
         {
           "word": "rule",
           "meaning": "统治；规则",
-          "example": "The king ruled a large area."
+          "example": "The king ruled a large area.",
+          "exampleZh": "国王统治着一片广阔的地区。"
         },
         {
           "word": "ancient",
           "meaning": "古代的",
-          "example": "We are reading about ancient Rome."
+          "example": "We are reading about ancient Rome.",
+          "exampleZh": "我们正在读有关古罗马的内容。"
         },
         {
           "word": "link",
           "meaning": "联系；链接",
-          "example": "There is a link between these events."
+          "example": "There is a link between these events.",
+          "exampleZh": "这些事件之间有联系。"
         },
         {
           "word": "complete",
           "meaning": "完整的；完成",
-          "example": "The system was not complete yet."
+          "example": "The system was not complete yet.",
+          "exampleZh": "当时这个制度还不完善。"
         },
         {
           "word": "develop",
           "meaning": "发展；开发",
-          "example": "The system developed over many years."
+          "example": "The system developed over many years.",
+          "exampleZh": "这项制度经历了多年的发展。"
         }
       ],
       "quiz": [
@@ -202,27 +217,32 @@
         {
           "word": "give up",
           "meaning": "放弃",
-          "example": "He gave up one title."
+          "example": "He gave up one title.",
+          "exampleZh": "他放弃了一个头衔。"
         },
         {
           "word": "keep",
           "meaning": "保留；保持",
-          "example": "He kept his other title."
+          "example": "He kept his other title.",
+          "exampleZh": "他保留了另一个头衔。"
         },
         {
           "word": "powerful",
           "meaning": "强大的；有实力的",
-          "example": "Several powerful rulers joined together."
+          "example": "Several powerful rulers joined together.",
+          "exampleZh": "几位强大的统治者联合了起来。"
         },
         {
           "word": "belong to",
           "meaning": "属于",
-          "example": "These files belong to different projects."
+          "example": "These files belong to different projects.",
+          "exampleZh": "这些文件属于不同的项目。"
         },
         {
           "word": "structure",
           "meaning": "结构；组织体系",
-          "example": "The two systems have different structures."
+          "example": "The two systems have different structures.",
+          "exampleZh": "这两个系统的结构不同。"
         }
       ],
       "quiz": [
@@ -265,27 +285,32 @@
         {
           "word": "well",
           "meaning": "井；也可表示“好地”",
-          "example": "People got water from the well."
+          "example": "People got water from the well.",
+          "exampleZh": "人们从井里取水。"
         },
         {
           "word": "model",
           "meaning": "模型",
-          "example": "This is a small model of a house."
+          "example": "This is a small model of a house.",
+          "exampleZh": "这是一个房屋的小模型。"
         },
         {
           "word": "bucket",
           "meaning": "水桶；桶",
-          "example": "The bucket is full of water."
+          "example": "The bucket is full of water.",
+          "exampleZh": "桶里装满了水。"
         },
         {
           "word": "surface",
           "meaning": "表面",
-          "example": "The surface of the cup is green."
+          "example": "The surface of the cup is green.",
+          "exampleZh": "杯子的表面是绿色的。"
         },
         {
           "word": "everyday",
           "meaning": "日常的",
-          "example": "Old objects tell us about everyday life."
+          "example": "Old objects tell us about everyday life.",
+          "exampleZh": "老物件让我们了解过去人们的日常生活。"
         }
       ],
       "quiz": [
@@ -328,27 +353,32 @@
         {
           "word": "statue",
           "meaning": "雕像",
-          "example": "The statue is very old."
+          "example": "The statue is very old.",
+          "exampleZh": "这尊雕像年代久远。"
         },
         {
           "word": "bronze",
           "meaning": "青铜；青铜制的",
-          "example": "This statue is made of bronze."
+          "example": "This statue is made of bronze.",
+          "exampleZh": "这尊雕像是用青铜铸成的。"
         },
         {
           "word": "base",
           "meaning": "底座；基础",
-          "example": "There are words on the base."
+          "example": "There are words on the base.",
+          "exampleZh": "底座上有文字。"
         },
         {
           "word": "date",
           "meaning": "日期；年代",
-          "example": "The date helps us understand the object."
+          "example": "The date helps us understand the object.",
+          "exampleZh": "这个日期有助于我们了解这件物品。"
         },
         {
           "word": "culture",
           "meaning": "文化",
-          "example": "Art can connect different cultures."
+          "example": "Art can connect different cultures.",
+          "exampleZh": "艺术能把不同的文化联系起来。"
         }
       ],
       "quiz": [
@@ -391,27 +421,32 @@
         {
           "word": "camel",
           "meaning": "骆驼",
-          "example": "A camel can carry heavy bags."
+          "example": "A camel can carry heavy bags.",
+          "exampleZh": "骆驼能驮很重的包。"
         },
         {
           "word": "carry",
           "meaning": "携带；运送",
-          "example": "I carry a book in my bag."
+          "example": "I carry a book in my bag.",
+          "exampleZh": "我随身的包里装着一本书。"
         },
         {
           "word": "rider",
           "meaning": "骑手；骑乘者",
-          "example": "The rider sits on a horse."
+          "example": "The rider sits on a horse.",
+          "exampleZh": "骑手坐在马背上。"
         },
         {
           "word": "desert",
           "meaning": "沙漠",
-          "example": "The road goes across a desert."
+          "example": "The road goes across a desert.",
+          "exampleZh": "这条路穿过一片沙漠。"
         },
         {
           "word": "journey",
           "meaning": "旅程",
-          "example": "The journey takes many days."
+          "example": "The journey takes many days.",
+          "exampleZh": "这趟旅程要花很多天。"
         }
       ],
       "quiz": [
@@ -454,27 +489,32 @@
         {
           "word": "organize",
           "meaning": "组织；安排",
-          "example": "We organize a small reading group."
+          "example": "We organize a small reading group.",
+          "exampleZh": "我们组织了一个小型读书小组。"
         },
         {
           "word": "workshop",
           "meaning": "研习班；工作坊",
-          "example": "The workshop lasts six days."
+          "example": "The workshop lasts six days.",
+          "exampleZh": "这场工作坊持续六天。"
         },
         {
           "word": "attend",
           "meaning": "参加；出席",
-          "example": "Thirteen people attend the class."
+          "example": "Thirteen people attend the class.",
+          "exampleZh": "有十三个人上这堂课。"
         },
         {
           "word": "course",
           "meaning": "课程",
-          "example": "I want to take an English course."
+          "example": "I want to take an English course.",
+          "exampleZh": "我想上一门英语课。"
         },
         {
           "word": "print",
           "meaning": "版画；印刷品；打印",
-          "example": "This print shows a group of people."
+          "example": "This print shows a group of people.",
+          "exampleZh": "这幅版画里有一群人。"
         }
       ],
       "quiz": [

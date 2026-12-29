@@ -6,3 +6,5 @@
 .flash .word-slot h2 { margin: 0; font: inherit; }
 .flash .word-slot input { width: min(100%, 12em); min-width: 0; height: 1.35em; padding: 0 .15em; font: inherit; box-sizing: border-box; }
 .flash #wordFeedback:not(:empty) { margin: 16px 0; }
+.example-zh { display: block; color: var(--muted); margin-top: .3em; line-height: 1.6; }
+.flash #wordExample { margin-bottom: 0; }
