@@ -1,4 +1,89 @@
 {
+  "logicCourse": {
+    "book": "欧文 M. 柯匹《逻辑学导论》第 15 版英文原版",
+    "originalLessons": [
+      {
+        "id": "logic-map-red",
+        "level": "简单陈述",
+        "title": "地图是什么颜色？",
+        "sentence": "This map is red.",
+        "translation": "这张地图是红色的。",
+        "note": "This map 指眼前这一张地图。is 把主语和描述颜色的 red 连起来。这样的陈述可以判断真假。",
+        "word": "red",
+        "meaning": "红色的",
+        "quiz": {
+          "question": "要判断这句话是否为真，应该检查什么？",
+          "options": [
+            "眼前这张地图的颜色",
+            "房间里有几张地图",
+            "谁画了地图"
+          ],
+          "answer": 0,
+          "explanation": "这句话只描述眼前这张地图。看它是否为红色，就能判断这句话的真假。"
+        }
+      },
+      {
+        "id": "logic-map-some",
+        "level": "范围词 some",
+        "title": "说的是几张地图？",
+        "sentence": "Some maps in this room are red.",
+        "translation": "这个房间里有些地图是红色的。",
+        "note": "maps 是复数，所以用 are。逻辑里 some 表示至少有一个符合条件，也允许全部符合。",
+        "word": "some",
+        "meaning": "一些；至少一个",
+        "quiz": {
+          "question": "房间里只有两张地图，而且两张都是红色。这句英文还成立吗？",
+          "options": [
+            "不成立，必须有一张不是红色",
+            "成立，已经有至少一张红色地图",
+            "无法判断，还需要知道地图的大小"
+          ],
+          "answer": 1,
+          "explanation": "两张都是红色，当然也满足“至少一张是红色”。some 本身没有规定上限。"
+        }
+      },
+      {
+        "id": "logic-map-if",
+        "level": "条件句 if",
+        "title": "能从颜色推出标记吗？",
+        "sentence": "If a map is marked, then it is red.",
+        "translation": "如果一张地图有标记，那么它就是红色的。",
+        "note": "把这句当作题目给定的规则。if 引出条件，then 引出条件成立时的结果。it 仍然指同一张地图。",
+        "word": "marked",
+        "meaning": "有标记的",
+        "quiz": {
+          "question": "已知一张地图是红色的。只凭这条规则，能确定它有标记吗？",
+          "options": [
+            "能，红色地图一定有标记",
+            "能，它一定没有标记",
+            "还不能确定它有没有标记"
+          ],
+          "answer": 2,
+          "explanation": "规则从“有标记”推到“红色”。一张红色地图可能有标记，也可能没有，两种情况都符合这条规则。"
+        }
+      },
+      {
+        "id": "logic-map-counterexample",
+        "level": "复合句与反例",
+        "title": "一张地图能推翻什么？",
+        "sentence": "The claim that all marked maps are red is false if even one marked map is blue instead.",
+        "translation": "只要有一张带标记的地图是蓝色而非红色，“所有带标记的地图都是红色的”这个说法就不成立。",
+        "note": "先读主干 The claim … is false（这个说法不成立）。that 后面是说法的内容。if even one … 给出足以推翻它的一个反例。",
+        "word": "claim",
+        "meaning": "说法；主张",
+        "quiz": {
+          "question": "要推翻“所有带标记的地图都是红色的”，以下哪张地图可以作反例？",
+          "options": [
+            "一张没有标记的纯蓝色地图",
+            "一张带标记的纯蓝色地图",
+            "一张带标记的纯红色地图"
+          ],
+          "answer": 1,
+          "explanation": "反例必须同时满足“属于讨论范围”和“不符合所说的性质”。带标记让它属于讨论范围，纯蓝色让它不符合红色这一要求。"
+        }
+      }
+    ]
+  },
   "stories": [
     {
       "id": "history-eu-1",

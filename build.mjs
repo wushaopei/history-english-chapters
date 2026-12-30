@@ -29,6 +29,17 @@ for (const story of data.stories) {
   if (!['http:', 'https:'].includes(new URL(story.sourceUrl).protocol)) fail(`Invalid reference URL: ${story.id}`);
 }
 
+const course = data.logicCourse;
+if (!course?.book || !Array.isArray(course.originalLessons) || !course.originalLessons.length) fail('Missing logic course.');
+for (const l of course.originalLessons) {
+  if (!['id','level','title','word','meaning','sentence','translation','note'].every(k=>typeof l[k]==='string' && l[k].trim()) ||
+      !l.id.startsWith('logic-') || ids.has(l.id)) fail('Invalid logic lesson.');
+  ids.add(l.id);
+  const q = l.quiz;
+  if (!q?.question || !q.explanation || !Array.isArray(q.options) || q.options.length<2 ||
+      !q.options.every(v=>typeof v==='string' && v.trim()) || !Number.isInteger(q.answer) ||
+      q.answer<0 || q.answer>=q.options.length) fail('Invalid logic exercise: '+l.id);
+}
 const html = await readFile(join(root, 'index.html'), 'utf8');
 for (const asset of ['style.css', 'app.js']) await readFile(join(root, asset), 'utf8');
 for (const asset of ['style.css', 'content.js', 'app.js']) {

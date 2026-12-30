@@ -16,3 +16,16 @@
 .review-book summary { cursor: pointer; }
 .review-book .review-list { margin-left: 0; }
 .review-book button { margin-top: 1rem; }
+.logic-panel { margin: 1rem 0; }
+.logic-panel h2 { margin-top: 0; }
+.logic-panel summary { cursor: pointer; color: var(--green); }
+.logic-panel details { margin: 1rem 0; }
+.lesson-row { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 0; border: 0; border-bottom: 1px solid var(--line); background: transparent; text-align: left; }
+.lesson-row strong, .lesson-row small { display: block; }
+.lesson-row strong, .logic-sentence { overflow-wrap: anywhere; }
+.lesson-row span:last-child { white-space: nowrap; color: var(--green); }
+.logic-sentence { font: 1.6rem/1.55 Georgia, serif; }
+.logic-options, #logicSelectionForm { display: grid; gap: .65rem; margin: 1rem 0; }
+.logic-options button { text-align: left; }
+#logicSelectionForm label { display: grid; gap: .3rem; }
+#logicSelectionForm :is(input,select,textarea) { box-sizing: border-box; width: 100%; padding: .6rem; font: inherit; }

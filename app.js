@@ -1,14 +1,34 @@
 'use strict';
 const KEY='english-next-chapter-v1', SCHEMA=1;
+const logicLevels = ['入门', '基础', '进阶'];
+function validateLogic(logic) {
+  if (logic === undefined) return;
+  const object = value => value && typeof value === 'object' && !Array.isArray(value);
+  if (!object(logic) || (logic.completed !== undefined && !object(logic.completed))) throw Error('逻辑课进度无效');
+  if (logic.selections === undefined) return;
+  if (!Array.isArray(logic.selections)) throw Error('本地选句无效');
+  const ids = new Set();
+  for (const l of logic.selections) {
+    if (!object(l) || typeof l.id !== 'string' || !/^local-[a-z0-9-]+$/i.test(l.id) || ids.has(l.id) ||
+        !logicLevels.includes(l.level) || !['sentence','translation','location'].every(k=>typeof l[k]==='string' && l[k].trim()))
+      throw Error('本地选句不完整');
+    ids.add(l.id);
+  }
+}
 const $=s=>document.querySelector(s), escapeHTML=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const localDay=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const fresh=()=>({schema:SCHEMA,started:localDay(),mode:20,stories:{},words:{},events:[],seconds:{},drafts:{},lastStory:null});
 let state=fresh(), loadWarning='';
 try{const raw=localStorage.getItem(KEY);if(raw){const loaded=JSON.parse(raw);validate(loaded);state=loaded;}}catch{loadWarning='已有记录无法读取。请先导出备份或检查浏览器存储，暂不覆盖。';}
 let storageBlocked=!!loadWarning;
-function validate(s){if(!s||s.schema!==SCHEMA||!Array.isArray(s.events)||!s.stories||!s.words||!s.seconds||!s.drafts||![8,20,40].includes(s.mode))throw Error('不是有效的学习备份');for(const n of Object.values(s.seconds)){if(typeof n!=='number'||!Number.isFinite(n)||n<0)throw Error('学习时间无效');}if(s.events.length>20000)throw Error('备份过大');}
+function validate(s){if(!s||s.schema!==SCHEMA||!Array.isArray(s.events)||!s.stories||!s.words||!s.seconds||!s.drafts||![8,20,40].includes(s.mode))throw Error('不是有效的学习备份');for(const n of Object.values(s.seconds)){if(typeof n!=='number'||!Number.isFinite(n)||n<0)throw Error('学习时间无效');}if(s.events.length>20000)throw Error('备份过大');validateLogic(s.logic);}
 function save(){if(storageBlocked)return;try{localStorage.setItem(KEY,JSON.stringify(state));}catch{storageBlocked=true;toast('浏览器无法保存，请及时导出备份。');}}
 const stories=window.LEARNING_CONTENT.stories;
+const {originalLessons, book} = window.LEARNING_CONTENT.logicCourse;
+const logicVocabulary = new Map(originalLessons.map(l => [l.id, {
+  word:l.word, meaning:l.meaning, example:l.sentence, exampleZh:l.translation
+}]));
+let logicLesson = null, flashOrigin = null;
 const baseWords = [
   ["class","类；班级","This class handles requests.","这个类负责处理请求。"],
   ["method","方法","This method returns a user.","这个方法会返回一个用户对象。"],
@@ -58,7 +78,14 @@ function toast(m){$('#toast').textContent=m;$('#toast').classList.add('show');cl
 function log(type,data={}){state.events.push({type,date:localDay(),at:new Date().toISOString(),...data});save();}
 function flushTime(){const now=Date.now(),elapsed=(now-tick)/1000;tick=now;if(activeLearning&&!document.hidden){const n=Math.min(20,elapsed);state.seconds[localDay()]=(state.seconds[localDay()]||0)+n;save();}}
 setInterval(flushTime,15000);document.addEventListener('visibilitychange',()=>{if(document.hidden){flushTime();if(window.speechSynthesis)window.speechSynthesis.cancel();}tick=Date.now()});window.addEventListener('pagehide',flushTime);
-function dueWords(){return words.filter(w=>!state.words[w.word]||state.words[w.word].due<=localDay());}
+function practiceWords() {
+  const available = new Map(wordMap);
+  for (const w of logicVocabulary.values()) {
+    if (state.words[w.word] && !available.has(w.word)) available.set(w.word, w);
+  }
+  return [...available.values()];
+}
+function dueWords(){return practiceWords().filter(w=>!state.words[w.word]||state.words[w.word].due<=localDay());}
 function recentEvents(){const d=new Date();d.setDate(d.getDate()-6);return state.events.filter(e=>e.date>=localDay(d));}
 function todayMinutes(){return Math.round((state.seconds[localDay()]||0)/60)}
 function nextStory(){return stories.find(s=>!state.stories[s.id]?.completed)||stories[0];}
@@ -67,7 +94,11 @@ function setPage(p){flushTime();page=p;activeLearning=false;if(window.speechSynt
 function render(){
   document.body.classList.remove('focus-mode');
   const main=$('#main');
-  main.innerHTML=topLine()+({home:home,stories:storyList,words:wordHome,library:library,journey:journey,reader:reader,flash:flash}[page]||home)();
+  main.innerHTML=topLine()+({home:home,stories:storyList,logic:logicShelf,logicReader:logicReader,words:wordHome,library:library,journey:journey,reader:reader,flash:flash}[page]||home)();
+  if (page === 'logicReader') {
+    document.querySelector('nav [data-page="logic"]').classList.add('active');
+    main.querySelector('h1').focus({preventScroll:true});
+  }
   // Give each new card a keyboard entry point, including after advancing with →.
   if (page === 'flash') main.querySelector('[data-action="revealWord"], [data-action="retryRound"]')?.focus({preventScroll:true});
   if(page==='home'){
@@ -120,8 +151,101 @@ function listenExampleButton(example, onCard = false) {
   const shortcut = onCard ? ' aria-keyshortcuts="Space" title="按空格从头朗读例句"' : '';
   return `<button type="button" class="text-btn" data-speak-example="${escapeHTML(example)}"${shortcut}>▷ 听例句${onCard ? ' <kbd>空格</kbd>' : ''}</button>`;
 }
+function localSelections() {
+  return [...(state.logic?.selections || [])].sort((a,b) => logicLevels.indexOf(a.level) - logicLevels.indexOf(b.level));
+}
+function logicShelf() {
+  const completed = state.logic?.completed || {};
+  const local = localSelections();
+  function lessonRows(lessons) {
+    return lessons.map((l,i) => `<button class="lesson-row" data-logic-open="${escapeHTML(l.id)}">
+      <span><small>${i+1} · ${escapeHTML(l.level)}</small><strong>${escapeHTML(l.title || l.sentence)}</strong></span>
+      <span>${completed[l.id] ? '已学 ✓' : '学习 →'}</span></button>`).join('');
+  }
+  return `<div class="intro"><h1>逻辑选句课</h1><p class="muted">一次读懂一句，再用一个问题检验自己的理解。</p></div>
+    <section class="card logic-panel"><h2>原创入门 · 从一张地图说起</h2>
+      <p class="muted">已学 ${originalLessons.filter(l=>completed[l.id]).length} / ${originalLessons.length} 句</p>
+      ${lessonRows(originalLessons)}</section>
+    <section class="card logic-panel"><h2>我的书中选句</h2><p>${escapeHTML(book)}</p>
+      ${local.length ? lessonRows(local) : '<p class="muted">尚未录入书中原句。</p>'}
+      <details><summary>录入一句 · 仅存本机浏览器</summary>
+      <form id="logicSelectionForm">
+        <label>书中英文原句<textarea name="sentence" rows="3" required maxlength="1500" lang="en"></textarea></label>
+        <label>页码或章节<input name="location" required maxlength="100" placeholder="例如：第 1 章"></label>
+        <label>中文释义<textarea name="translation" rows="2" required maxlength="1500"></textarea></label>
+        <label>难度<select name="level">${logicLevels.map(v=>`<option>${v}</option>`).join('')}</select></label>
+        <button class="secondary">保存到我的选句</button>
+      </form></details></section>`;
+}
+function openLogic(id) {
+  const selected = [...originalLessons, ...localSelections()].find(l=>l.id===id);
+  if (!selected) return;
+  logicLesson = selected;
+  setPage('logicReader');
+  activeLearning = true;
+}
+function logicReturnButton() {
+  return `<button class="secondary" data-logic-open="${escapeHTML(flashOrigin)}">返回当前选句</button>`;
+}
+function logicReader() {
+  const l = logicLesson;
+  const original = originalLessons.includes(l);
+  const group = original ? originalLessons : localSelections();
+  const next = group[group.findIndex(item=>item.id===l.id)+1];
+  return `<button class="text-btn" data-page="logic">← 返回逻辑选句课</button>
+    <article class="card logic-panel"><p class="ribbon">${original ? '本站原创例句' : '本人录入的书中选句'} · ${escapeHTML(l.level)}</p>
+      <h1 tabindex="-1">${escapeHTML(l.title || '读懂这一句')}</h1>
+      ${original ? '' : `<p class="tiny">${escapeHTML(book)} · ${escapeHTML(l.location)}</p>`}
+      <p class="logic-sentence" lang="en">${escapeHTML(l.sentence)}</p>${listenExampleButton(l.sentence)}
+      <details><summary>查看中文释义${original ? '与句型' : ''}</summary><p>${escapeHTML(l.translation)}</p>
+      ${original ? `<p>${escapeHTML(l.note)}</p>` : ''}</details>
+      ${original ? `<button class="secondary" data-logic-spell>练拼写 · ${escapeHTML(l.word)}</button>` : ''}
+    </article><section class="card logic-panel"><h2>${original ? '读懂了吗？' : '试着复述'}</h2>
+      ${original ? `<p>${escapeHTML(l.quiz.question)}</p><div class="logic-options">${l.quiz.options.map((v,i)=>`<button class="secondary" data-logic-answer="${i}">${escapeHTML(v)}</button>`).join('')}</div>`
+      : '<p>先用中文说出句意，再展开上方释义核对，最后跟读一遍英文。</p><button class="secondary" data-logic-done>我已核对并跟读</button>'}
+      <p id="logicFeedback" role="status">${state.logic?.completed?.[l.id] ? '已完成，可再次练习。' : ''}</p>
+      ${next ? `<button class="primary" data-logic-open="${escapeHTML(next.id)}">学下一句 →</button>` : '<button class="primary" data-page="logic">回到课程</button>'}
+    </section>`;
+}
+function completeLogic() {
+  state.logic ??= {};
+  state.logic.completed ??= {};
+  if (!state.logic.completed[logicLesson.id]) {
+    state.logic.completed[logicLesson.id] = localDay();
+    log('logic', {id:logicLesson.id});
+  }
+}
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'logicSelectionForm') return;
+  e.preventDefault();
+  const data = new FormData(e.target);
+  const values = Object.fromEntries([...data].map(([k,v])=>[k,v.trim()]));
+  if (!values.sentence || !values.translation || !values.location) return toast('请填写英文、释义和页码或章节。');
+  state.logic ??= {};
+  state.logic.selections ??= [];
+  state.logic.selections.push({...values, id:'local-'+crypto.randomUUID()});
+  save();
+  render();
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.logicOpen) return openLogic(b.dataset.logicOpen);
+  if (page !== 'logicReader') return;
+  if (b.hasAttribute('data-logic-spell')) return beginRound([logicVocabulary.get(logicLesson.id)], logicLesson.id);
+  if (b.hasAttribute('data-logic-done')) {
+    completeLogic();
+    $('#logicFeedback').textContent = '已完成这句跟读。';
+  }
+  if (b.hasAttribute('data-logic-answer')) {
+    const q = logicLesson.quiz;
+    const correct = Number(b.dataset.logicAnswer) === q.answer;
+    if (correct) completeLogic();
+    $('#logicFeedback').textContent = (correct ? '✓ 答对了。' : '再试一次。') + q.explanation;
+  }
+});
 function reviewBookWords() {
-  return words.filter(({word}) => {
+  return practiceWords().filter(({word}) => {
     const record = state.words[word];
     return record?.correct === false || (Array.isArray(record?.reviewReasons) && record.reviewReasons.length > 0);
   }).sort((a, b) => (state.words[a.word].reviewedAt || 0) - (state.words[b.word].reviewedAt || 0));
@@ -136,12 +260,13 @@ function reviewBook() {
     : '<p class="muted">目前没有待练的错词。拼错、用过提示或查看过答案的词会自动存到这里。</p>'}
   </section>`;
 }
-function wordHome(){return `<div class="intro"><div class="eyebrow">WORDS YOU CAN USE</div><h1>熟悉的单词，新的用法。</h1><p class="muted">开发词汇连接生活英语。先回忆，再翻卡、听发音，最后凭记忆拼写。</p></div><section class="mode-card"><div><strong>${dueWords().length} 个词等待相遇</strong><p>每轮最多8词。优先复习到期词，其次学习新词。</p></div><button class="primary" data-action="startFlash">开始这一轮 →</button></section>${reviewBook()}<section class="card" style="margin-top:24px"><div class="table-wrap"><table><thead><tr><th>单词</th><th>含义</th><th>一个真实句子</th><th>下次复习</th></tr></thead><tbody>${words.map(w=>`<tr><td><button class="text-btn" data-speak-word="${escapeHTML(w.word)}">${escapeHTML(w.word)} ▷</button></td><td>${escapeHTML(w.meaning)}</td><td><span lang="en">${escapeHTML(w.example)}</span><span class="example-zh">${escapeHTML(w.exampleZh)}</span>${listenExampleButton(w.example)}</td><td>${escapeHTML(state.words[w.word]?.due||'尚未开始')}</td></tr>`).join('')}</tbody></table></div></section><p class="tiny">复习采用简单规则：答错次日再见；掌握后间隔1、3、7、14天。它是练习安排，不代表考试能力评级。</p>`;}
+function wordHome(){return `<div class="intro"><div class="eyebrow">WORDS YOU CAN USE</div><h1>熟悉的单词，新的用法。</h1><p class="muted">开发词汇连接生活英语。先回忆，再翻卡、听发音，最后凭记忆拼写。</p></div><section class="mode-card"><div><strong>${dueWords().length} 个词等待相遇</strong><p>每轮最多8词。优先复习到期词，其次学习新词。</p></div><button class="primary" data-action="startFlash">开始这一轮 →</button></section>${reviewBook()}<section class="card" style="margin-top:24px"><div class="table-wrap"><table><thead><tr><th>单词</th><th>含义</th><th>一个真实句子</th><th>下次复习</th></tr></thead><tbody>${practiceWords().map(w=>`<tr><td><button class="text-btn" data-speak-word="${escapeHTML(w.word)}">${escapeHTML(w.word)} ▷</button></td><td>${escapeHTML(w.meaning)}</td><td><span lang="en">${escapeHTML(w.example)}</span><span class="example-zh">${escapeHTML(w.exampleZh)}</span>${listenExampleButton(w.example)}</td><td>${escapeHTML(state.words[w.word]?.due||'尚未开始')}</td></tr>`).join('')}</tbody></table></div></section><p class="tiny">复习采用简单规则：答错次日再见；掌握后间隔1、3、7、14天。它是练习安排，不代表考试能力评级。</p>`;}
 function startFlash() {
   const all = dueWords();
   beginRound(all.filter(w=>state.words[w.word]).concat(all.filter(w=>!state.words[w.word])).slice(0,8));
 }
-function beginRound(queue) {
+function beginRound(queue, origin = null) {
+  flashOrigin = origin;
   flashQueue = queue;
   flashIndex = 0;
   revealed = false;
@@ -173,13 +298,13 @@ function roundSummary() {
       <p class="muted">这些词已加入错词本，下次也可以接着练。</p>
       <button class="primary" data-action="retryRound" aria-keyshortcuts="Enter">只再练这 ${count} 个词 <kbd>↵</kbd></button>`
     : `<p class="muted">${message}</p>`}
-    <div class="row"><button class="secondary" data-page="home">回到今天</button>
+    <div class="row">${flashOrigin ? logicReturnButton() : ''}<button class="secondary" data-page="home">回到今天</button>
     <button class="secondary" data-page="stories">读下一章</button></div></section>`;
 }
 function flash() {
   const w = flashQueue[flashIndex];
   if (!w) return roundSummary();
-  return `<button class="text-btn" data-page="words">← 返回练习场</button>
+  return `${flashOrigin ? logicReturnButton() : '<button class="text-btn" data-page="words">← 返回练习场</button>'}
     <div class="flash">
       <div class="meta-line"><span>回忆 → 翻卡 → 拼写</span><span>${flashIndex+1} / ${flashQueue.length}</span></div>
       <div class="track"><span style="width:${flashIndex/flashQueue.length*100}%"></span></div>
@@ -298,11 +423,11 @@ function checkWord(showAnswer = false) {
   $('[data-action="nextWord"]').hidden = false;
 }
 function library(){return `<div class="intro"><div class="eyebrow">READ SOMETHING. HEAR SOMETHING.</div><h1>把刷小说的时间，留一点给英语。</h1><p class="muted">从30分钟开始，拆成三次10分钟。熟悉之后再增加，内容有趣才走得远。</p></div><div class="filters">${['全部','故事','听力','视频','阅读','技术'].map(t=>`<button data-filter="${t}" class="${filter===t?'active':''}">${t}</button>`).join('')}</div><div class="grid3">${resources.filter(r=>filter==='全部'||r.type===filter).map(r=>`<article class="card resource"><span class="resource-top">${r.from}</span><h3>${r.title}</h3><span class="ribbon">${r.level}</span><p>${r.desc}</p><p><strong>怎么用</strong><br>${r.task}</p><a href="${r.url}" target="_blank" rel="noopener noreferrer">打开原站材料 ↗</a><div class="row" style="margin-top:12px"><button class="text-btn" data-record-resource="${r.id}">学完后，记录一次</button></div><div class="note">${r.note}</div></article>`).join('')}</div><div class="section-top"><h2>值得搭配的开源工具</h2></div><div class="grid3"><article class="card resource"><span class="ribbon">拼写 · 无需模型API</span><h3>Qwerty Learner</h3><p>程序员词库、发音、默写反馈。笔记本上每天练几分钟，复习后自己造一句话。</p><a href="https://qwerty.kaiyi.cool/" target="_blank" rel="noopener noreferrer">打开练习 ↗</a><br><a href="https://github.com/RealKai42/qwerty-learner" target="_blank" rel="noopener noreferrer">GitHub · GPL-3.0 ↗</a></article><article class="card resource"><span class="ribbon">视听 · AI辅助</span><h3>Enjoy</h3><p>逐句循环、跟读录音、听写与反馈。先试网页版，AI服务有额度及付费限制。</p><a href="https://enjoy.bot/" target="_blank" rel="noopener noreferrer">打开官方入口 ↗</a><br><a href="https://github.com/ZuodaoTech/everyone-can-use-english" target="_blank" rel="noopener noreferrer">GitHub · 注意新旧版本差异 ↗</a></article><article class="card resource"><span class="ribbon">电子书 · 阅读</span><h3>Readest</h3><p>划词、译文、朗读和阅读进度。以后读分级故事或自己的电子书时使用，部分服务有配额。</p><a href="https://readest.com/" target="_blank" rel="noopener noreferrer">打开官网 ↗</a><br><a href="https://github.com/readest/readest" target="_blank" rel="noopener noreferrer">GitHub · AGPL-3.0 ↗</a></article></div><p class="tiny" style="margin-top:18px">资源核对日期：2026-10-23。各站点内容保留在原站，未复制其音视频；链接存在不代表当前网络一定能播放。</p>`;}
-function journey(){const events=recentEvents(),done=Object.values(state.stories).filter(s=>s.completed).length;const wordEvents=events.filter(e=>e.type==='word');const accuracy=wordEvents.length?Math.round(wordEvents.filter(e=>e.correct).length/wordEvents.length*100)+'%':'—';const learnedDays=new Set(state.events.filter(e=>['word','story','output','resource'].includes(e.type)).map(e=>e.date));const week=new Date();week.setDate(week.getDate()-6);const minutes=Math.round(Object.entries(state.seconds).filter(([d])=>d>=localDay(week)).reduce((a,[,v])=>a+v,0)/60);return `<div class="intro"><div class="eyebrow">YOUR JOURNEY</div><h1>回来过的每一天，都留下痕迹。</h1><p class="muted">从你第一次学习开始积累。以前的计划无需补交，按现在的精力重新出发。</p></div><div class="grid3"><div class="card"><span class="tiny">近7天站内练习</span><div class="metric">${minutes}<small>分钟</small></div></div><div class="card"><span class="tiny">累计完成的故事</span><div class="metric">${done}<small>篇</small></div></div><div class="card"><span class="tiny">近7天拼写正确率</span><div class="metric">${accuracy}</div></div></div><section class="card" style="margin-top:20px"><h3>最近28天</h3><div class="heatmap">${Array.from({length:28},(_,i)=>{const d=new Date();d.setDate(d.getDate()-27+i);const date=localDay(d);return `<span class="${learnedDays.has(date)?'hit':''} ${i===27?'today':''}" title="${date} ${learnedDays.has(date)?'有学习记录':'暂无记录'}"></span>`}).join('')}</div><p class="tiny">有练习、输出或材料记录的日期显示绿色。后台页面不累计时间；外站时长单独记为自报。</p></section><section class="card" style="margin-top:20px"><h3>重启后的四周节奏</h3><div class="plan"><div><b>第1周 · 回来</b><p>早晨20～40分钟。碎片时间3次×10分钟：一段故事、重听同段、一小段生活视频。</p></div><div><b>第2周 · 连起来</b><p>早晨恢复40分钟；碎片时间45～60分钟。故事里遇到的词进入次日练习，每天最多新记5～8词。</p></div><div><b>第3～4周 · 稳住</b><p>碎片时间可逐渐用到60～90分钟，以兴趣听读为主。每周两三次技术短文，每周一次陌生材料小测。</p></div><div><b>之后 · 双目标</b><p>基础与听说继续；基础稳定后增加阅读、翻译和写作，再加入专项训练。考试日期以学校通知为准。</p></div></div><p class="tiny" style="margin-top:16px">学习时间可弹性使用。加班日也可只做8分钟，不堆积补课。</p></section><section class="card report-box" style="margin-top:20px"><div><h3>让教练看到真实的你</h3><p class="muted">复制自动整理的报告，发回当前对话。包含错词、阅读得分、原句和难度反馈。</p></div><button class="primary" data-action="report">生成学习报告 ↗</button></section><section class="card" style="margin-top:20px"><h3>数据与设备</h3><p class="muted">本版记录保存在当前浏览器，没有云同步或后台AI批改。换手机、换浏览器前可导出备份，再导入同一份数据。导入会替换当前设备的记录。</p><div class="row"><button class="secondary" data-action="export">导出 JSON 备份</button><button class="secondary" data-action="import">导入备份</button><input id="importFile" type="file" accept="application/json,.json" hidden></div></section>`;}
+function journey(){const events=recentEvents(),done=Object.values(state.stories).filter(s=>s.completed).length;const wordEvents=events.filter(e=>e.type==='word');const accuracy=wordEvents.length?Math.round(wordEvents.filter(e=>e.correct).length/wordEvents.length*100)+'%':'—';const learnedDays=new Set(state.events.filter(e=>['word','story','output','resource','logic'].includes(e.type)).map(e=>e.date));const week=new Date();week.setDate(week.getDate()-6);const minutes=Math.round(Object.entries(state.seconds).filter(([d])=>d>=localDay(week)).reduce((a,[,v])=>a+v,0)/60);return `<div class="intro"><div class="eyebrow">YOUR JOURNEY</div><h1>回来过的每一天，都留下痕迹。</h1><p class="muted">从你第一次学习开始积累。以前的计划无需补交，按现在的精力重新出发。</p></div><div class="grid3"><div class="card"><span class="tiny">近7天站内练习</span><div class="metric">${minutes}<small>分钟</small></div></div><div class="card"><span class="tiny">累计完成的故事</span><div class="metric">${done}<small>篇</small></div></div><div class="card"><span class="tiny">近7天拼写正确率</span><div class="metric">${accuracy}</div></div></div><section class="card" style="margin-top:20px"><h3>最近28天</h3><div class="heatmap">${Array.from({length:28},(_,i)=>{const d=new Date();d.setDate(d.getDate()-27+i);const date=localDay(d);return `<span class="${learnedDays.has(date)?'hit':''} ${i===27?'today':''}" title="${date} ${learnedDays.has(date)?'有学习记录':'暂无记录'}"></span>`}).join('')}</div><p class="tiny">有练习、输出或材料记录的日期显示绿色。后台页面不累计时间；外站时长单独记为自报。</p></section><section class="card" style="margin-top:20px"><h3>重启后的四周节奏</h3><div class="plan"><div><b>第1周 · 回来</b><p>早晨20～40分钟。碎片时间3次×10分钟：一段故事、重听同段、一小段生活视频。</p></div><div><b>第2周 · 连起来</b><p>早晨恢复40分钟；碎片时间45～60分钟。故事里遇到的词进入次日练习，每天最多新记5～8词。</p></div><div><b>第3～4周 · 稳住</b><p>碎片时间可逐渐用到60～90分钟，以兴趣听读为主。每周两三次技术短文，每周一次陌生材料小测。</p></div><div><b>之后 · 双目标</b><p>基础与听说继续；基础稳定后增加阅读、翻译和写作，再加入专项训练。考试日期以学校通知为准。</p></div></div><p class="tiny" style="margin-top:16px">学习时间可弹性使用。加班日也可只做8分钟，不堆积补课。</p></section><section class="card report-box" style="margin-top:20px"><div><h3>让教练看到真实的你</h3><p class="muted">复制自动整理的报告，发回当前对话。包含错词、阅读得分、原句和难度反馈。</p></div><button class="primary" data-action="report">生成学习报告 ↗</button></section><section class="card" style="margin-top:20px"><h3>数据与设备</h3><p class="muted">本版记录保存在当前浏览器，没有云同步或后台AI批改。换手机、换浏览器前可导出备份，再导入同一份数据。导入会替换当前设备的记录。</p><div class="row"><button class="secondary" data-action="export">导出 JSON 备份</button><button class="secondary" data-action="import">导入备份</button><input id="importFile" type="file" accept="application/json,.json" hidden></div></section>`;}
 function makeReport(){flushTime();const ev=recentEvents(),w=ev.filter(e=>e.type==='word'),wrong=[...new Set(w.filter(e=>!e.correct).map(e=>e.word))],reads=ev.filter(e=>e.type==='story'),outputs=Object.entries(state.drafts).filter(([,v])=>v?.trim()).map(([id,v])=>`${stories.find(s=>s.id===id)?.title||id}：${v}`);const d=new Date();d.setDate(d.getDate()-6);const mins=Math.round(Object.entries(state.seconds).filter(([k])=>k>=localDay(d)).reduce((a,[,v])=>a+v,0)/60);return `英语下一章 · 学习报告\n日期：${localDay()}\n近7天站内练习：${mins}分钟（可见练习页面计时）\n词汇练习：${w.length}次；正确${w.filter(x=>x.correct).length}次\n需复习词：${wrong.join('、')||'暂无'}\n本周阅读作答：${reads.map(e=>`${stories.find(s=>s.id===e.id)?.title||e.id} ${e.score}/${e.total}`).join('；')||'暂无'}\n难度反馈：${ev.filter(e=>e.type==='difficulty').map(e=>({easy:'轻松',okay:'有点挑战',hard:'需要更简单'}[e.value])).join('、')||'暂无'}\n外站学习（自报）：${ev.filter(e=>e.type==='resource').map(e=>`${e.title} ${e.minutes}分钟`).join('；')||'暂无'}\n我的英文输出：\n${outputs.join('\n')||'暂无'}\n\n请按这些结果批改，给我下一次具体任务，并调整词汇/材料难度。\n我今天的精力（补充）：\n最希望解决的问题（补充）：`;}
-function showReport(){const interest=recentEvents().filter(e=>e.type==='interest').map(e=>`${e.title}：${{more:'还想看',neutral:'一般',change:'换个题材'}[e.value]}`);$('#reportText').value=makeReport()+'\n题材兴趣反馈：'+(interest.join('；')||'暂无');$('#reportDialog').showModal();}
+function showReport(){const interest=recentEvents().filter(e=>e.type==='interest').map(e=>`${e.title}：${{more:'还想看',neutral:'一般',change:'换个题材'}[e.value]}`);$('#reportText').value=makeReport()+'\n近7天完成逻辑选句：'+recentEvents().filter(e=>e.type==='logic').length+' 句'+'\n题材兴趣反馈：'+(interest.join('；')||'暂无');$('#reportDialog').showModal();}
 function speak(text){if(!('speechSynthesis'in window)){toast('此浏览器没有朗读功能，可以使用材料库的原站音频。');return;}const voices=window.speechSynthesis.getVoices();const english=voices.find(v=>v.lang.startsWith('en'));if(voices.length&&!english){toast('设备未安装英文语音，请使用材料库原站音频。');return;}window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=Number($('#rate')?.value||0.8);if(english)u.voice=english;u.onerror=e=>{if(!['canceled','interrupted'].includes(e.error))toast('朗读未能播放，可换浏览器或使用原站音频。');};window.speechSynthesis.speak(u);}
-document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.action;if(b.dataset.page){setPage(b.dataset.page);return;}if(b.dataset.mode){state.mode=Number(b.dataset.mode);save();render();return;}if(b.dataset.read){openStory(b.dataset.read);return;}if(b.dataset.filter){filter=b.dataset.filter;render();return;}if(b.dataset.question!==undefined){answers[b.dataset.question]=Number(b.dataset.answer);b.parentElement.querySelectorAll('button').forEach(x=>x.classList.remove('chosen'));b.classList.add('chosen');return;}const speechText=b.dataset.speakExample||b.dataset.speakWord;if(speechText){speak(speechText);return;}if(b.dataset.addWord){const name=b.dataset.addWord;if(!state.words[name])state.words[name]={level:0,due:localDay(),last:null};save();toast(`已收藏 ${name}，会进入词汇练习。`);return;}if(b.dataset.difficulty){log('difficulty',{id:current.id,value:b.dataset.difficulty});$('#difficultyFeedback').textContent=b.dataset.difficulty==='hard'?'下一次先看中文辅助、分句听读，只学3个关键词。报告里会保留这条反馈。':b.dataset.difficulty==='easy'?'可以继续下一篇，也可以试着不看译文复述一句。':'保持现在难度，再听一次熟悉的段落即可。';return;}if(b.dataset.recordResource){const r=resources.find(r=>r.id===b.dataset.recordResource);const m=prompt('这次实际学了几分钟？（1～120，记录为自报时长）','10');if(m===null)return;const n=Number(m);if(!Number.isFinite(n)||n<1||n>120){toast('请输入1～120之间的分钟数。');return;}log('resource',{id:r.id,title:r.title,minutes:n});toast('已记录这次外站学习。');return;}switch(a){case'practiceReviewBook':beginRound(reviewBookWords().slice(0,8));break;case'startFlash':startFlash();break;case'retryRound':beginRound([...roundReview.keys()]);break;case'output':openStory(state.lastStory||nextStory().id);$('#outputBox').scrollIntoView({behavior:'smooth'});$('#draft').focus();break;case'playStory':speak(current.text);break;case'stopAudio':window.speechSynthesis?.cancel();break;case'translation':$('#translation').hidden=!$('#translation').hidden;break;case'submitQuiz':{if(Object.keys(answers).length<current.quiz.length){toast('先为每个问题选一个答案。');break;}const score=current.quiz.filter((q,i)=>answers[i]===q.answer).length;const first=!state.stories[current.id]?.completed;state.stories[current.id]={completed:true,score,total:current.quiz.length,date:localDay()};log('story',{id:current.id,score,total:current.quiz.length,first});$('#quizFeedback').innerHTML=`<div class="completed-banner">答对 ${score} / ${current.quiz.length}。${score===current.quiz.length?'读懂这段了！试着再说一句。':'回原文找一找，再听一遍。'}</div>`+current.quiz.map((q,i)=>`<p class="feedback">${i+1}. ${answers[i]===q.answer?'✓':'↺'} ${escapeHTML(q.explanation)}</p>`).join('');break;}case'saveDraft':{const v=$('#draft').value.trim();if(!v){toast('先写一句话，再保存。');break;}state.drafts[current.id]=v;log('output',{id:current.id});toast('已保存。可以读出声，然后生成报告。');break;}case'nextStory':{const i=stories.findIndex(s=>s.id===current.id);openStory(stories[(i+1)%stories.length].id);break;}case'revealWord':revealed=true;$('#flashPrompt').textContent='按空格听例句，按回车开始拼写。';$('#wordDetail').hidden=false;b.hidden=true;$('[data-action="spellWord"]').focus({preventScroll:true});break;case'spellWord':spell();break;case'hintWord':hintWord();break;case'checkWord':checkWord();break;case'skipWord':checkWord(true);break;case'nextWord':window.speechSynthesis?.cancel();flashIndex++;revealed=false;wordAnswered=false;render();if(flashIndex>=flashQueue.length){flushTime();activeLearning=false;}break;case'report':showReport();break;case'closeReport':$('#reportDialog').close();break;case'copyReport':{try{await navigator.clipboard.writeText($('#reportText').value);toast('已复制，粘贴到当前对话即可。');}catch{$('#reportText').focus();$('#reportText').select();toast('请复制已选中的报告文字。');}break;}case'export':{flushTime();const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=`英语下一章-${localDay()}.json`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);break;}case'import':$('#importFile').click();break;}});
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.action;if(b.dataset.page){setPage(b.dataset.page);return;}if(b.dataset.mode){state.mode=Number(b.dataset.mode);save();render();return;}if(b.dataset.read){openStory(b.dataset.read);return;}if(b.dataset.filter){filter=b.dataset.filter;render();return;}if(b.dataset.question!==undefined){answers[b.dataset.question]=Number(b.dataset.answer);b.parentElement.querySelectorAll('button').forEach(x=>x.classList.remove('chosen'));b.classList.add('chosen');return;}const speechText=b.dataset.speakExample||b.dataset.speakWord;if(speechText){speak(speechText);return;}if(b.dataset.addWord){const name=b.dataset.addWord;if(!state.words[name])state.words[name]={level:0,due:localDay(),last:null};save();toast(`已收藏 ${name}，会进入词汇练习。`);return;}if(b.dataset.difficulty){log('difficulty',{id:current.id,value:b.dataset.difficulty});$('#difficultyFeedback').textContent=b.dataset.difficulty==='hard'?'下一次先看中文辅助、分句听读，只学3个关键词。报告里会保留这条反馈。':b.dataset.difficulty==='easy'?'可以继续下一篇，也可以试着不看译文复述一句。':'保持现在难度，再听一次熟悉的段落即可。';return;}if(b.dataset.recordResource){const r=resources.find(r=>r.id===b.dataset.recordResource);const m=prompt('这次实际学了几分钟？（1～120，记录为自报时长）','10');if(m===null)return;const n=Number(m);if(!Number.isFinite(n)||n<1||n>120){toast('请输入1～120之间的分钟数。');return;}log('resource',{id:r.id,title:r.title,minutes:n});toast('已记录这次外站学习。');return;}switch(a){case'practiceReviewBook':beginRound(reviewBookWords().slice(0,8));break;case'startFlash':startFlash();break;case'retryRound':beginRound([...roundReview.keys()], flashOrigin);break;case'output':openStory(state.lastStory||nextStory().id);$('#outputBox').scrollIntoView({behavior:'smooth'});$('#draft').focus();break;case'playStory':speak(current.text);break;case'stopAudio':window.speechSynthesis?.cancel();break;case'translation':$('#translation').hidden=!$('#translation').hidden;break;case'submitQuiz':{if(Object.keys(answers).length<current.quiz.length){toast('先为每个问题选一个答案。');break;}const score=current.quiz.filter((q,i)=>answers[i]===q.answer).length;const first=!state.stories[current.id]?.completed;state.stories[current.id]={completed:true,score,total:current.quiz.length,date:localDay()};log('story',{id:current.id,score,total:current.quiz.length,first});$('#quizFeedback').innerHTML=`<div class="completed-banner">答对 ${score} / ${current.quiz.length}。${score===current.quiz.length?'读懂这段了！试着再说一句。':'回原文找一找，再听一遍。'}</div>`+current.quiz.map((q,i)=>`<p class="feedback">${i+1}. ${answers[i]===q.answer?'✓':'↺'} ${escapeHTML(q.explanation)}</p>`).join('');break;}case'saveDraft':{const v=$('#draft').value.trim();if(!v){toast('先写一句话，再保存。');break;}state.drafts[current.id]=v;log('output',{id:current.id});toast('已保存。可以读出声，然后生成报告。');break;}case'nextStory':{const i=stories.findIndex(s=>s.id===current.id);openStory(stories[(i+1)%stories.length].id);break;}case'revealWord':revealed=true;$('#flashPrompt').textContent='按空格听例句，按回车开始拼写。';$('#wordDetail').hidden=false;b.hidden=true;$('[data-action="spellWord"]').focus({preventScroll:true});break;case'spellWord':spell();break;case'hintWord':hintWord();break;case'checkWord':checkWord();break;case'skipWord':checkWord(true);break;case'nextWord':window.speechSynthesis?.cancel();flashIndex++;revealed=false;wordAnswered=false;render();if(flashIndex>=flashQueue.length){flushTime();activeLearning=false;}break;case'report':showReport();break;case'closeReport':$('#reportDialog').close();break;case'copyReport':{try{await navigator.clipboard.writeText($('#reportText').value);toast('已复制，粘贴到当前对话即可。');}catch{$('#reportText').focus();$('#reportText').select();toast('请复制已选中的报告文字。');}break;}case'export':{flushTime();const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=`英语下一章-${localDay()}.json`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);break;}case'import':$('#importFile').click();break;}});
 document.addEventListener('click',e=>{const t=e.target.closest('[data-sentence]');if(t&&current){const sentences=current.text.match(/[^.!?]+[.!?]+|[^.!?]+$/g);speak(sentences[Number(t.dataset.sentence)]);}});
 document.addEventListener('input',e=>{if(e.target.id==='draft'&&current){state.drafts[current.id]=e.target.value;save();}});
 document.addEventListener('keydown', e => {
